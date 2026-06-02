@@ -9,7 +9,7 @@
 let campaigns = JSON.parse(localStorage.getItem('mf_campaigns') || '[]');
 let contacts  = JSON.parse(localStorage.getItem('mf_contacts')  || '[]');
 let profile   = JSON.parse(localStorage.getItem('mf_profile')   || JSON.stringify({
-  firstName:'John', lastName:'Doe', email:'john@example.com',
+  firstName:'John', lastName:'Tariq', email:'john@tariq.com',
   phone:'', company:'', website:'', bio:'', plan:'Free'
 }));
 let notifications = JSON.parse(localStorage.getItem('mf_notifications') || '[]');
@@ -381,39 +381,65 @@ document.getElementById('campStatus').addEventListener('change', function() {
 });
 
 function fillAudienceFields(audience) {
-  setInputValue('campAudienceType', audience.type || 'all');
   setInputValue('campAudienceTags', audience.tags || '');
+  setInputValue('campAudienceNotes', audience.notes || '');
   setInputValue('campRecipients', (audience.emails || []).join('\n'));
   updateAudienceCount();
 }
 
 function getAudienceData() {
-  const emails = parseRecipientEmails(document.getElementById('campRecipients')?.value || '');
+  const emails = parseEmailList(document.getElementById('campRecipients')?.value || '');
   return {
-    type: document.getElementById('campAudienceType')?.value || 'all',
+    type: 'paste',
     tags: document.getElementById('campAudienceTags')?.value.trim() || '',
+    notes: document.getElementById('campAudienceNotes')?.value.trim() || '',
     emails
   };
 }
 
-function parseRecipientEmails(value) {
+function parseEmailList(value) {
   return [...new Set(value
     .split(/[\s,;]+/)
     .map(email => email.trim().toLowerCase())
     .filter(email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))];
 }
 
+function parseRecipientEmails(value) { return parseEmailList(value); }
+
+function selectAudienceType(type) {
+  // Retained for compatibility but action is no longer needed since Copy-paste is default
+  updateAudienceCount();
+}
+// Keep backward compat alias
+function handleAudienceTypeChange() { selectAudienceType('paste'); }
+
+function importAudienceFile(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const raw = e.target.result;
+    const emails = parseEmailList(raw);
+    const helpEl = document.getElementById('audienceFileHelp');
+    if (helpEl) helpEl.textContent = `✅ ${emails.length} valid email(s) loaded from "${file.name}"`;
+    // store on textarea for reuse
+    const ta = document.getElementById('campRecipients');
+    if (ta) ta.value = emails.join('\n');
+    updateAudienceCount();
+  };
+  reader.readAsText(file);
+}
+
 function getAudienceRecipientCount(audience) {
   if (audience?.emails?.length) return audience.emails.length;
-  if (audience?.type === 'all') return contacts.filter(c => c.status !== 'unsubscribed').length;
-  if (audience?.type === 'custom') return 0;
-  return contacts.filter(c => (c.tags || '').toLowerCase().includes(audience?.type || '')).length;
+  return 0;
 }
 
 function updateAudienceCount() {
   const countEl = document.getElementById('audienceCount');
   if (!countEl) return;
-  countEl.textContent = getAudienceRecipientCount(getAudienceData());
+  const ta = document.getElementById('campRecipients');
+  const emails = ta ? parseEmailList(ta.value) : [];
+  countEl.textContent = emails.length;
 }
 
 function resetProductFields() {
@@ -741,53 +767,69 @@ function renderCharts() {
 // ─── CONTACTS ─────────────────────────────────────────
 function openContactModal(id) {
   document.getElementById('editContactId').value = '';
-  document.getElementById('contFirst').value = '';
-  document.getElementById('contLast').value = '';
-  document.getElementById('contEmail').value = '';
-  document.getElementById('contCompany').value = '';
-  document.getElementById('contTags').value = '';
-  document.getElementById('contStatus').value = 'subscribed';
-  document.getElementById('contactModalTitle').textContent = 'Add Contact';
-
+  
+  // Reset bulk copy-paste field
+  document.getElementById('contPasteArea').value = '';
+  
   if (id) {
+    // If we're editing an existing contact, prompt the user for the email address directly
     const c = contacts.find(x=>x.id===id);
     if (!c) return;
-    document.getElementById('editContactId').value = id;
-    document.getElementById('contFirst').value = c.firstName;
-    document.getElementById('contLast').value = c.lastName;
-    document.getElementById('contEmail').value = c.email;
-    document.getElementById('contCompany').value = c.company||'';
-    document.getElementById('contTags').value = c.tags||'';
-    document.getElementById('contStatus').value = c.status;
-    document.getElementById('contactModalTitle').textContent = 'Edit Contact';
+    const newEmail = prompt(`Edit email for ${c.firstName || 'Contact'}:`, c.email);
+    if (newEmail === null) return; // User cancelled
+    const trimmed = newEmail.trim();
+    if (!trimmed || !trimmed.includes('@')) {
+      showToast('A valid email is required', 'error');
+      return;
+    }
+    const dupe = contacts.find(x => x.email === trimmed && x.id !== id);
+    if (dupe) {
+      showToast('A contact with this email already exists', 'error');
+      return;
+    }
+    contacts = contacts.map(x => x.id === id ? { ...x, email: trimmed, firstName: trimmed.split('@')[0] } : x);
+    showToast('Contact updated!', 'success');
+    save(); renderContacts(); updateHomeStats(); updateBadges();
+    return;
   }
+  
+  document.getElementById('contactModalTitle').textContent = 'Add Contacts';
   document.getElementById('contactModal').classList.add('open');
 }
 function closeContactModal() { document.getElementById('contactModal').classList.remove('open'); }
 
+function switchContactMode(mode) {}
+
 function saveContact() {
-  const first   = document.getElementById('contFirst').value.trim();
-  const last    = document.getElementById('contLast').value.trim();
-  const email   = document.getElementById('contEmail').value.trim();
-  const company = document.getElementById('contCompany').value.trim();
-  const tags    = document.getElementById('contTags').value.trim();
-  const status  = document.getElementById('contStatus').value;
-  const editId  = document.getElementById('editContactId').value;
+  const pasteContent = document.getElementById('contPasteArea').value.trim();
+  if (!pasteContent) { showToast('Please enter some emails first', 'error'); return; }
+  
+  const parsedEmails = parseEmailList(pasteContent);
+  if (!parsedEmails.length) { showToast('No valid email addresses found', 'error'); return; }
 
-  if (!first) { showToast('First name is required', 'error'); return; }
-  if (!email || !email.includes('@')) { showToast('Valid email is required', 'error'); return; }
+  let addedCount = 0;
+  parsedEmails.forEach(email => {
+    if (!contacts.find(c => c.email === email)) {
+      contacts.unshift({
+        id: Date.now() + Math.random(),
+        firstName: email.split('@')[0],
+        lastName: '',
+        email,
+        company: '',
+        tags: '',
+        status: 'subscribed',
+        date: new Date().toISOString()
+      });
+      addedCount++;
+    }
+  });
 
-  const dupe = contacts.find(c=>c.email===email && c.id!=editId);
-  if (dupe) { showToast('A contact with this email already exists', 'error'); return; }
-
-  if (editId) {
-    contacts = contacts.map(c=>c.id==editId?{...c,firstName:first,lastName:last,email,company,tags,status}:c);
-    showToast('Contact updated!', 'success');
+  if (addedCount > 0) {
+    showToast(`Added ${addedCount} contact(s) successfully!`, 'success');
+    addNotif(`Added <strong>${addedCount}</strong> contacts via paste`, '#34d399');
+    logActivity(`Bulk pasted <strong>${addedCount}</strong> contacts`);
   } else {
-    contacts.unshift({id:Date.now(),firstName:first,lastName:last,email,company,tags,status,date:new Date().toISOString()});
-    showToast('Contact added!', 'success');
-    addNotif(`New contact <strong>${first} ${last}</strong> added`, '#34d399');
-    logActivity(`Added contact <strong>${first} ${last}</strong>`);
+    showToast('All contacts already exist', 'info');
   }
 
   save(); renderContacts(); updateHomeStats(); updateBadges();
@@ -1070,3 +1112,4 @@ function formatDate(iso) {
   try{ const d=new Date(iso); return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
   catch(e){ return '—'; }
 }
+
