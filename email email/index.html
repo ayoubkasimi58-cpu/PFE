@@ -121,25 +121,23 @@
 
       <div class="campaign-form-section audience-section">
         <div class="campaign-form-title">Audience / Send Data</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Audience Type</label>
-            <select id="campAudienceType" onchange="updateAudienceCount()">
-              <option value="all">All contacts</option>
-              <option value="vip">VIP customers</option>
-              <option value="newsletter">Newsletter list</option>
-              <option value="custom">Custom emails</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Audience Tags / Notes</label>
-            <input type="text" id="campAudienceTags" placeholder="vip, buyers, morocco">
-          </div>
-        </div>
-        <div class="form-group">
+
+        <!-- Copy-paste emails -->
+        <div class="form-group" id="audiencePasteGroup">
           <label>Emails To Send To</label>
           <textarea id="campRecipients" placeholder="client1@example.com&#10;client2@example.com&#10;client3@example.com" oninput="updateAudienceCount()"></textarea>
           <div class="field-help"><span id="audienceCount">0</span> recipients detected. One email per line, or separate with comma.</div>
+        </div>
+
+        <!-- Audience Tags / Notes -->
+        <div class="form-group">
+          <label>Audience Tags / Notes</label>
+          <input type="text" id="campAudienceTags" placeholder="vip, buyers, newsletter">
+          <div class="field-help">Comma-separated tags to organize your audience segments.</div>
+        </div>
+        <div class="form-group">
+          <label>Notes</label>
+          <textarea id="campAudienceNotes" placeholder="Add any notes about this audience..." rows="2" style="min-height:60px"></textarea>
         </div>
       </div>
 
@@ -230,23 +228,15 @@
     </div>
     <div class="modal-body">
       <input type="hidden" id="editContactId">
-      <div class="form-row">
-        <div class="form-group"><label>First Name *</label><input type="text" id="contFirst" placeholder="Jane"></div>
-        <div class="form-group"><label>Last Name</label><input type="text" id="contLast" placeholder="Doe"></div>
-      </div>
-      <div class="form-group"><label>Email *</label><input type="email" id="contEmail" placeholder="jane@example.com"></div>
-      <div class="form-row">
-        <div class="form-group"><label>Company</label><input type="text" id="contCompany" placeholder="Acme Inc"></div>
+      
+      <!-- Copy-Paste Fields -->
+      <div id="contactPasteFields">
         <div class="form-group">
-          <label>Status</label>
-          <select id="contStatus">
-            <option value="subscribed">Subscribed</option>
-            <option value="unsubscribed">Unsubscribed</option>
-            <option value="bounced">Bounced</option>
-          </select>
+          <label>Paste Contact Emails *</label>
+          <textarea id="contPasteArea" placeholder="jane@example.com&#10;john@example.com, bob@example.com" rows="6" style="min-height:120px"></textarea>
+          <div class="field-help">One email per line, or separated by commas. Extracted valid emails will be subscribed.</div>
         </div>
       </div>
-      <div class="form-group"><label>Tags (comma-separated)</label><input type="text" id="contTags" placeholder="vip, newsletter, customer"></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeContactModal()">Cancel</button>
@@ -287,6 +277,7 @@
       Contacts
       <span class="nav-badge" id="contactBadge">0</span>
     </div>
+
     <div class="nav-section-label">Account</div>
     <div class="nav-item" data-page="pricing" onclick="navigate('pricing')">
       <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
@@ -315,14 +306,14 @@
       <!-- Profile dropdown -->
       <div class="profile-wrap">
         <div class="profile-trigger" id="profileToggle" onclick="toggleProfileMenu(event)">
-          <div class="pt-av" id="topbarAvatar">JD</div>
-          <span class="pt-name" id="topbarName">John Doe</span>
+          <div class="pt-av" id="topbarAvatar">JT</div>
+          <span class="pt-name" id="topbarName">John Tariq</span>
           <span class="pt-caret">▾</span>
         </div>
         <div class="profile-menu" id="profileMenuDrop">
           <div class="pm-header">
-            <div class="pm-name" id="pmName">John Doe</div>
-            <div class="pm-email" id="pmEmail">john@example.com</div>
+            <div class="pm-name" id="pmName">John Tariq</div>
+            <div class="pm-email" id="pmEmail">john@tariq.com</div>
           </div>
           <div class="pm-divider"></div>
           <div class="pm-item" onclick="navigate('profile');closeAllDropdowns()">👤 My Profile</div>
@@ -332,12 +323,6 @@
           <div class="pm-item danger" onclick="handleLogout()">🚪 Sign Out</div>
         </div>
       </div>
-
-      <!-- New Campaign CTA -->
-      <button class="btn btn-primary btn-sm" onclick="openCampaignModal()">
-        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        New Campaign
-      </button>
     </div>
   </header>
 
@@ -815,7 +800,7 @@
         </div>
       </div>
     </div>
-  </section>
+
 
 </main>
 </div>
